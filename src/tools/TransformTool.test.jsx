@@ -11,6 +11,8 @@ afterEach(() => {
 });
 
 const err = c => c.querySelector('.err').textContent;
+// A Pretty view's tokens, without line numbers or fold summaries, joined: valid JSON whatever the indent.
+const pretty = (c, sel) => JSON.parse([...c.querySelectorAll(`${sel}.pretty .code > span:not(.summary)`)].map(s => s.textContent).join(''));
 
 test('minify output follows input', () => {
   const { container } = render(<Minify />);
@@ -38,7 +40,7 @@ test('jwt shows expiry notes and never stores the token', () => {
   const list = container.querySelector('#jwt-times');
   expect(list.hidden).toBe(false);
   expect(list.textContent).toContain('Expires in');
-  expect(container.querySelector('#jwt-out').value).toContain('"alg": "HS256"');
+  expect(pretty(container, '#jwt-out').header.alg).toBe('HS256');
   expect(localStorage.getItem('tjt:text:jwt-in')).toBeNull();
 });
 
@@ -89,7 +91,7 @@ test('regex tester shows matches, then the replaced text', () => {
   const { container } = render(<Regex />);
   act(() => textStore.set('re-in', 'a1 b22'));
   fireEvent.change(container.querySelector('#re-pattern'), { target: { value: '\\d+' } });
-  expect(JSON.parse(container.querySelector('#re-out').value).count).toBe(2);
+  expect(pretty(container, '#re-out').count).toBe(2);
   expect(container.querySelector('#re-replace')).toBeNull();
   fireEvent.change(container.querySelector('#re-show'), { target: { value: 'replace' } });
   fireEvent.change(container.querySelector('#re-replace'), { target: { value: '#' } });
@@ -103,7 +105,7 @@ test('switching CSV direction keeps the input', () => {
   act(() => textStore.set('csv-in', 'a\n1'));
   fireEvent.change(container.querySelector('#csv-dir'), { target: { value: 'csv-to-json' } });
   expect(container.querySelector('#csv-in').value).toBe('a\n1');
-  expect(container.querySelector('#csv-out').value).toBe('[\n  {\n    "a": "1"\n  }\n]');
+  expect(pretty(container, '#csv-out')).toEqual([{ a: '1' }]);
 });
 
 test('yaml converts once its tab is shown, in both directions', async () => {
@@ -112,7 +114,7 @@ test('yaml converts once its tab is shown, in both directions', async () => {
   await act(async () => {});
   expect(container.querySelector('#yaml-out').value).toBe('');
   rerender(<Yaml hidden={false} />);
-  await waitFor(() => expect(container.querySelector('#yaml-out').value).toBe('{\n  "a": 1\n}'));
+  await waitFor(() => expect(pretty(container, '#yaml-out')).toEqual({ a: 1 }));
   act(() => textStore.set('yaml-in', '{"b":[1]}'));
   fireEvent.change(container.querySelector('#yaml-dir'), { target: { value: 'json-to-yaml' } });
   await waitFor(() => expect(container.querySelector('#yaml-out').value).toBe('b:\n  - 1\n'));
@@ -122,7 +124,7 @@ test('json query runs the path on the input', async () => {
   const { container } = render(<Query />);
   act(() => textStore.set('query-in', '{"a":[{"b":1},{"b":2}]}'));
   fireEvent.change(container.querySelector('#query-path'), { target: { value: '$.a[*].b' } });
-  await waitFor(() => expect(container.querySelector('#query-out').value).toBe('[\n  1,\n  2\n]'));
+  await waitFor(() => expect(pretty(container, '#query-out')).toEqual([1, 2]));
 });
 
 test('json-input tools show errors that are not JSON syntax errors', async () => {
@@ -163,6 +165,18 @@ test('the CSV sample matches the direction', () => {
   const { container } = render(<Csv />);
   fireEvent.change(container.querySelector('#csv-dir'), { target: { value: 'csv-to-json' } });
   act(() => fireEvent.click(screen.getByRole('button', { name: 'Try a sample' })));
-  expect(Array.isArray(JSON.parse(container.querySelector('#csv-out').value))).toBe(true);
+  expect(Array.isArray(pretty(container, '#csv-out'))).toBe(true);
   expect(err(container)).toBe('');
+});
+
+test('JSON output folds like the JSON Format view, and Copy gives the plain JSON', async () => {
+  const writeText = vi.fn(() => Promise.resolve());
+  Object.assign(navigator, { clipboard: { writeText } });
+  const { container } = render(<TextToJson />);
+  act(() => textStore.set('t2j-in', '{"a":{"b":1}}'));
+  const fold = screen.getByRole('button', { name: 'Fold line 2' });
+  act(() => fireEvent.click(fold));
+  expect(fold.closest('.node').classList.contains('collapsed')).toBe(true);
+  await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[1]); });
+  expect(writeText).toHaveBeenCalledWith('{\n  "a": {\n    "b": 1\n  }\n}');
 });

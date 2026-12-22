@@ -238,6 +238,17 @@ body.app textarea { min-height: 0; }
 }
 .hl:has(+ textarea[readonly]) { background: var(--panel-alt); }
 .editor:has(> .hl:not(:empty)) textarea { position: relative; background: transparent; }
+/* Line numbers: the gutter comes after the textarea in the DOM (it reads it as previousElementSibling) but shows first. */
+.gutter {
+  order: -1; flex: none; width: var(--gw, 3ch); overflow: hidden; padding: 12px 0;
+  font: 13px/1.55 var(--mono); background: var(--panel); user-select: none; pointer-events: none;
+}
+textarea[readonly] + .gutter { background: var(--panel-alt); }
+.gutter > div {
+  position: relative; margin-left: var(--gw, 3ch); width: var(--w, 100%); min-height: 1.55em;
+  white-space: pre-wrap; overflow-wrap: break-word; color: transparent;
+}
+.gutter > div::before { content: attr(data-n); position: absolute; right: calc(100% + 8px); color: var(--same); }
 .hl:empty { display: none; } /* it is opaque and positioned, so it would cover the textarea */
 ::highlight(find) { background-color: var(--mark); }
 ::highlight(find-current) { background-color: color-mix(in srgb, var(--mark), #ff6a00 50%); }

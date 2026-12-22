@@ -106,3 +106,15 @@ test('download names have no stray dashes', () => {
   expect(names).toEqual(['hash-hex.txt']);
   vi.restoreAllMocks();
 });
+
+test('editable and read-only panels number their lines; an empty one shows none', () => {
+  const { container } = render(<><Panel id="fmt-in" label="JSON" ext="json" tab="format" /><Panel id="t-out" label="Out" ext="txt" tab="t" readOnly value={'x\ny'} /></>);
+  const [inRows, outRows] = [...container.querySelectorAll('.gutter')];
+  expect(inRows.hidden).toBe(true);
+  act(() => textStore.set('fmt-in', 'a\nb\n'));
+  expect([...inRows.children].map(r => [r.dataset.n, r.textContent])).toEqual([['1', 'a'], ['2', 'b'], ['3', '']]);
+  act(() => textStore.set('fmt-in', 'c'));
+  expect([...inRows.children].map(r => [r.dataset.n, r.textContent])).toEqual([['1', 'c']]);
+  expect(outRows.hidden).toBe(false);
+  expect(outRows.children).toHaveLength(2);
+});

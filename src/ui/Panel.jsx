@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { IconButton, flash } from './IconButton.jsx';
 import { StatusBar } from './StatusBar.jsx';
 import { SAMPLES } from '../samples.js';
@@ -42,6 +42,44 @@ export const fileDrop = onFile => ({
     onFile(file);
   },
 });
+
+// shortcut: no line numbers above 2 MB, where the gutter's copy of the text doubles layout work; measure before raising it.
+const MAX_GUTTER = 2 * 1024 * 1024;
+
+// Line numbers for the textarea just before it. Each row holds its line's text, invisible, at the textarea's
+// text width, so a wrapped line gets a row as tall as it and its number sits on its first row.
+function Gutter({ text }) {
+  const g = useRef(null);
+  const off = !text || text.length > MAX_GUTTER;
+  useLayoutEffect(() => {
+    const el = g.current;
+    if (off) { el.replaceChildren(); return; }
+    const lines = text.split('\n'), rows = el.children;
+    while (rows.length > lines.length) el.lastChild.remove();
+    lines.forEach((line, i) => {
+      // Only changed rows are touched, so typing in a long text stays cheap.
+      let row = rows[i];
+      if (!row) { row = el.appendChild(document.createElement('div')); row.dataset.n = i + 1; }
+      if (row.textContent !== line) row.textContent = line;
+    });
+    el.style.setProperty('--gw', `calc(${String(lines.length).length}ch + 18px)`);
+    el.scrollTop = el.previousElementSibling.scrollTop;
+  }, [text, off]);
+  useEffect(() => {
+    const el = g.current, t = el.previousElementSibling;
+    const sync = () => { el.scrollTop = t.scrollTop; };
+    t.addEventListener('scroll', sync);
+    // The rows wrap at the textarea's text width: its clientWidth (no scrollbar) less its padding.
+    const ro = typeof ResizeObserver === 'function' && new ResizeObserver(() => {
+      const cs = getComputedStyle(t);
+      el.style.setProperty('--w', `${t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)}px`);
+      sync();
+    });
+    if (ro) ro.observe(t);
+    return () => { t.removeEventListener('scroll', sync); if (ro) ro.disconnect(); };
+  }, []);
+  return <div className="gutter" ref={g} aria-hidden="true" hidden={off} />;
+}
 
 function download(text, name) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
@@ -116,6 +154,7 @@ export default function Panel({ id, label, labelId, ext, tab, readOnly, value, c
           <textarea id={id} className={className} ref={ta} spellCheck={false} readOnly={readOnly} value={text} data-private={PRIVATE_IDS.has(id) || undefined}
             onChange={editable ? e => textStore.set(id, e.target.value) : undefined} />
         )}
+        {!children && <Gutter text={text} />}
         <div className="empty" hidden={!empty}>
           {editable ? (
             <>

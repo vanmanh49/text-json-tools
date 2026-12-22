@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Panel from '../ui/Panel.jsx';
+import { PrettyJson, useFolds } from '../ui/PrettyJson.jsx';
 import SearchBox from '../ui/SearchBox.jsx';
 import { useText } from '../textStore.js';
 import { setText } from '../setText.js';
 import { CSV_SAMPLE } from '../samples.js';
-import { CSV_DELIMS, HASH_ALGOS, LINE_OPS, base64Decode, csvToJson, base64Encode, decodeJwt, describeTime, hash, lineTool, hexDecode, hexEncode, jsonToCsv, jsonToTs, jsonToYaml, htmlEscape, htmlUnescape, jsonToText, jsonQuery, jwtTimeNotes, minify, regexMatches, regexReplace, textToJson, unicodeEscape, unicodeUnescape, urlDecode, urlEncode, yamlToJson } from '../tools.js';
+import { CSV_DELIMS, HASH_ALGOS, LINE_OPS, jsonLines, base64Decode, csvToJson, base64Encode, decodeJwt, describeTime, hash, lineTool, hexDecode, hexEncode, jsonToCsv, jsonToTs, jsonToYaml, htmlEscape, htmlUnescape, jsonToText, jsonQuery, jwtTimeNotes, minify, regexMatches, regexReplace, textToJson, unicodeEscape, unicodeUnescape, urlDecode, urlEncode, yamlToJson } from '../tools.js';
 
 // JSON.parse's SyntaxError names JSON in every browser ("…is not valid JSON", "JSON.parse: …", "JSON Parse error: …").
+const NO_LINES = [];
+
 const failed = e => ({ out: '', error: e.message, jsonSyntax: e instanceof SyntaxError && /JSON/.test(e.message) });
 
 // One input panel, one output panel, and the tool's function between them.
-export default function TransformTool({ tab, hidden, desc, inId, inLabel, inExt, outId, outLabel, outExt, inSample, fn, toolbar, below, chain }) {
+// raw: show JSON output as plain text (Minify) instead of the Pretty view.
+export default function TransformTool({ tab, hidden, desc, inId, inLabel, inExt, outId, outLabel, outExt, inSample, fn, toolbar, below, chain, raw }) {
   const input = useText(inId);
   const section = useRef(null);
   const [panelErr, setPanelErr] = useState(''); // clipboard, drop and fix messages from the panels
@@ -34,13 +38,21 @@ export default function TransformTool({ tab, hidden, desc, inId, inLabel, inExt,
   // JSON input panels show parse errors (with line and column) in their status bar instead; other errors
   // (an item CSV can't hold, a bad query path) still go to the err line.
   const error = inExt === 'json' && result.jsonSyntax ? '' : result.error;
+  // JSON output shows in the Pretty view (colours, folding); result.out (JSON.stringify with 2 spaces) stays the copied text.
+  const lines = useMemo(() => {
+    if (raw || outExt !== 'json' || !result.out) return NO_LINES;
+    try { return jsonLines(JSON.parse(result.out)); } catch { return NO_LINES; }
+  }, [raw, outExt, result.out]);
+  const { collapsed, onFold } = useFolds(lines);
   return (
     <section data-tab={tab} hidden={hidden} ref={section}>
       <p className="desc">{desc}</p>
       <div className="toolbar">{toolbar}<SearchBox sectionRef={section} version={result.out} hidden={hidden} /></div>
       <div className="io">
         <Panel id={inId} label={inLabel} ext={inExt} tab={tab} className="in" onErr={setPanelErr} sample={inSample} />
-        <Panel id={outId} label={outLabel} ext={outExt} tab={tab} className="out" readOnly value={result.out} useAsInput={chain ? inId : undefined} />
+        <Panel id={outId} label={outLabel} labelId={`${outId}-label`} ext={outExt} tab={tab} className="out" readOnly value={result.out} useAsInput={chain ? inId : undefined}>
+          {lines.length ? <PrettyJson id={outId} labelId={`${outId}-label`} lines={lines} collapsed={collapsed} onFold={onFold} /> : undefined}
+        </Panel>
       </div>
       {below}
       <p className="err" role="alert">{error || panelErr}</p>
@@ -60,7 +72,7 @@ export const JsonToText = ({ hidden }) => (
 
 export const Minify = ({ hidden }) => (
   <TransformTool tab="minify" hidden={hidden} desc="Minify formatted JSON to one line."
-    inId="min-in" inLabel="Formatted JSON" inExt="json" outId="min-out" outLabel="One-line JSON" outExt="json" fn={minify} />
+    inId="min-in" inLabel="Formatted JSON" inExt="json" outId="min-out" outLabel="One-line JSON" outExt="json" fn={minify} raw />
 );
 
 const decodeJwtText = s => {

@@ -31,10 +31,11 @@ There is no linter. Deploy: push to `main`; `.github/workflows/deploy.yml` runs 
   - `globals.js`: page-wide listeners (drop guard, Ctrl/⌘+F, `beforeinput` undo guard, undo/redo of directly set text, paste).
   - `samples.js`: "Try a sample" text per textarea id.
   - `ui/IconButton.jsx`: `IconButton`, `Icon` (a decorative `aria-hidden` svg) and the static `ICONS` map; `flash()` for "Copied".
-  - `ui/Panel.jsx`: one panel: header buttons (Copy, Paste, Clear, Download, Send to, and Use as input when given `useAsInput`; `TransformTool` passes it for `chain` tools such as Line Tools), `.editor` with the textarea (or the Pretty view as `children`), empty state, file drop, `StatusBar`. Exports `fileDrop(onFile)`, the drag-and-drop handlers also used by the QR image area.
+  - `ui/Panel.jsx`: one panel: header buttons (Copy, Paste, Clear, Download, Send to, and Use as input when given `useAsInput`; `TransformTool` passes it for `chain` tools such as Line Tools), `.editor` with the textarea (or the Pretty view as `children`), its line-number `Gutter`, empty state, file drop, `StatusBar`. Exports `fileDrop(onFile)`, the drag-and-drop handlers also used by the QR image area.
   - `ui/StatusBar.jsx`: lines, size, JSON validity, Go to error, Fix JSON.
   - `ui/SearchBox.jsx`: the search box and its toggles.
-  - `tools/TransformTool.jsx`: Text → JSON, JSON → Text, Minify, JWT, Encode/Decode, Line Tools, Timestamp, Hash, Regex Tester, JSON ⇄ CSV, JSON → TypeScript, YAML ⇄ JSON and JSON Query, all one input panel → function → output panel. The function may return a promise; a result for text that has since changed is dropped.
+  - `ui/PrettyJson.jsx`: the Pretty view (`PrettyJson`, built from `jsonLines` output) and `useFolds(lines)`, its folded-lines state. Used by JSON Format and by `TransformTool`.
+  - `tools/TransformTool.jsx`: Text → JSON, JSON → Text, Minify, JWT, Encode/Decode, Line Tools, Timestamp, Hash, Regex Tester, JSON ⇄ CSV, JSON → TypeScript, YAML ⇄ JSON and JSON Query, all one input panel → function → output panel. The function may return a promise; a result for text that has since changed is dropped. A result in a `json` output panel shows in the Pretty view (parsed again and run through `jsonLines`, 2-space indent) unless the tool passes `raw` (Minify); `value` stays the tool's own text, which Copy and Download read.
   - `tools/FormatTool.jsx`, `tools/CompareTool.jsx`: the two bigger tools.
   - `tools/QrTool.jsx`: QR Code. Text panel → `qrSvg` image; an image dropped on the QR panel, opened, or pasted (image and no text on the clipboard) is decoded with a lazily imported `jsqr` (its own chunk) into the Text panel. jsdom has no canvas, so decoding is tested in `tools.test.js` by rasterising `qrSvg` output, and in a real browser.
   - `tools/HtmlTool.jsx`: HTML Format. HTML panel → `formatHtml` output, or (Show: Preview) an `<iframe sandbox="">` whose `srcDoc` is `htmlPreview(text)`. Both use the text debounced 150 ms: formatting a few MB takes ~100 ms and every change reloads the frame. `sandbox=""` stops scripts, forms and popups; `htmlPreview` adds a CSP meta that blocks all network loads (tracking pixels in pasted email) and `<base target="_blank">`. Keep both.
@@ -56,7 +57,8 @@ There is no linter. Deploy: push to `main`; `.github/workflows/deploy.yml` runs 
 - **Search** (`SearchBox.jsx`):
   - The Aa / ab / .* toggles (`SEARCH_OPTIONS`) are passed straight to `findAll` as `{ matchCase, wholeWord, regex }`.
   - Matches are CSS Custom Highlight API ranges (`find`, `find-current`), painted on the Compare diff's `.txt` spans, the Pretty view's token spans and, for textareas, on a transparent copy of the text (`.hl`) placed before the textarea. CSS makes the textarea transparent while its `.hl` is not empty.
-  - Panel renders `.hl` empty and SearchBox alone fills it through the DOM, so it never fights React. `.hl` must keep the textarea's font, padding and wrapping, or the highlights drift.
+  - Panel renders `.hl` empty and SearchBox alone fills it through the DOM, so it never fights React. `.hl` must keep the textarea's font, padding and wrapping, or the highlights drift. SearchBox sets its `left` to the textarea's `offsetLeft`, past the line numbers.
+- **Line numbers** (`Gutter` in `ui/Panel.jsx`): a `.gutter` after the textarea (it reads it as `previousElementSibling`), shown first with CSS `order: -1`. Each row holds its line's text, transparent, at the textarea's text width (`--w`, set by a ResizeObserver), so a wrapped line's row is as tall as it; the number is the row's `::before`. Its font, line height, padding and wrapping must match the textarea's, like `.hl`. Rows are built through the DOM and only changed ones are touched. It syncs `scrollTop` from the textarea and is off for empty text and above 2 MB (`MAX_GUTTER`).
   - It re-runs on `version`, on store text changes and resize (debounced 150 ms), and when the section stops being `hidden`.
   - Going to a match clicks `.fold` (Pretty view) and `.expand` (Compare) open, then scrolls straight away. Both click handlers render with `flushSync` so the rows are in the DOM before the scroll. Keep that.
 - **Page-wide shortcuts** (`globals.js`): Ctrl/⌘+F focuses the visible section's `input[type="search"]`. A `paste` event outside an editable field goes to the first empty editable textarea of the visible section. A `beforeinput` guard cancels `history*` (undo/redo) aimed at any element other than the focused one, because the browser's undo history is page-wide and Ctrl/⌘+Z in a search box used to wipe the panels. Keep it.
@@ -97,6 +99,7 @@ There is no linter. Deploy: push to `main`; `.github/workflows/deploy.yml` runs 
 
 ## JSON Format view
 
+- The view itself is `ui/PrettyJson.jsx`, shared with the JSON output panels of `TransformTool`.
 - `jsonLines` is the single source for both the coloured view and the copied text.
   - `linesText(jsonLines(v, i), i) === JSON.stringify(v, null, i)` is tested.
   - Change formatting in `jsonLines` only; never format the copy text separately.
