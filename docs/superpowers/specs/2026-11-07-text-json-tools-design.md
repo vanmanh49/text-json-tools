@@ -209,6 +209,9 @@ Empty input to the three JSON tools returns `''` without an error.
     JSON panels and a `.txt` file otherwise, named after the label (for example
     `one-line-json.json`).
   - Editable panels also have **Paste** and **Clear**.
+  - Every textarea, editable or read-only, has a line-number gutter. Long lines
+    still wrap; the number sits on a line's first row, as in the Pretty view.
+    An empty panel shows no numbers, and text over 2 MB shows none either.
   - Under 600px the buttons show only their icons. The label still shows while a
     button flashes feedback such as "Copied", and `aria-label` keeps the name for
     screen readers.

@@ -59,7 +59,7 @@ export default function SearchBox({ sectionRef, version, hidden }) {
       if (!query || !(t.checkVisibility?.() ?? !t.closest('[hidden]'))) { hl.replaceChildren(); continue; }
       if (!mirrored.has(t)) { mirrored.add(t); t.addEventListener('scroll', () => { hl.scrollTop = t.scrollTop; }); }
       hl.replaceChildren(t.value, document.createElement('br')); // the <br> keeps a trailing newline's empty line, as the textarea shows it
-      Object.assign(hl.style, { width: t.clientWidth + 'px', height: t.clientHeight + 'px' }); // without the scrollbar
+      Object.assign(hl.style, { left: t.offsetLeft + 'px', width: t.clientWidth + 'px', height: t.clientHeight + 'px' }); // past the line numbers, without the scrollbar
       hl.scrollTop = t.scrollTop;
       collect(hl.firstChild);
     }
