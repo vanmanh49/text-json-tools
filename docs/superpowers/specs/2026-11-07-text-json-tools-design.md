@@ -199,6 +199,10 @@ Empty input to the three JSON tools returns `''` without an error.
   - The Pretty panel's Copy and Download give `linesText` output, without line
     numbers or fold markers.
   - Invalid JSON clears the view and shows the parse error.
+- **JSON results in other tools** (Text → JSON, JWT, Regex matches, CSV → JSON,
+  YAML → JSON, JSON Query) show in the same Pretty view: colours, line numbers
+  and per-node folding, with 2-space indent and no Expand/Collapse all buttons.
+  Copy and Download give the tool's plain JSON. Minify's one-line output stays text.
 - **Panels (every tool):** each textarea sits in a `.panel` with a header row:
   its label on the left and icon buttons on the right.
   - Every panel has **Copy** and **Download**. Download saves a `.json` file for
